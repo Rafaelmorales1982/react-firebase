@@ -1,7 +1,8 @@
 
-import { useState } from "react";
-import { db } from "./data/fireBaseConection";
-import {doc, setDoc, collection, addDoc, getDoc, getDocs, updateDoc} from "firebase/firestore";
+import { useState, useEffect } from "react";
+import { db, auth } from "./data/fireBaseConection";
+import {doc, setDoc, collection, addDoc, getDoc, getDocs, updateDoc, deleteDoc, onSnapshot} from "firebase/firestore";
+import { createUserWithEmailAndPassword } from "firebase/auth";
 import './styles/app.css';
 
 
@@ -10,10 +11,34 @@ export default function App(){
 const [titulo, setTitulo] = useState('');
 const [autor, setAutor] = useState('');
 const [posts, setPosts] = useState([]);
+const [email, setEmail] = useState('');
+const [senha, setSenha] = useState('');
 
 // Editar por ID 
 const [idPost, setIdpost] = useState('');
 
+// useEffect
+
+useEffect(()=>{
+  async function loadPosts() {
+    const unseb = onSnapshot(collection(db, "posts"), (snapshot) =>{
+      let listaPost = [];
+
+      snapshot.forEach((doc)=>{
+        listaPost.push({
+          id: doc.id,
+          titulo: doc.data().titulo,
+          autor: doc.data().autor,
+        })
+      })
+
+      setPosts(listaPost);
+
+    })
+  }
+  loadPosts();
+
+},[])
 
   async function cadastrar(){
     // DESSA FORMA ID É COLOCADO MANUALMENTE
@@ -87,7 +112,7 @@ const [idPost, setIdpost] = useState('');
 
     })
 
-   
+
   }
 
 
@@ -112,12 +137,74 @@ const [idPost, setIdpost] = useState('');
   }
 
 
+// Excluir Post
+
+async function  excluirPost(id){
+  const docRef = doc(db, "posts", id)
+  await deleteDoc(docRef)
+  .then(()=>{
+    alert("Item deletado com sucesso!")
+  
+    
+  })
+
+  .catch(()=>{
+    alert("Algo deu errado ao deletar item!")
+  })
+
+}
+
+
+// CRIANDO NOVO USUÁRIO
+async function novoUsuario(){
+  await createUserWithEmailAndPassword(auth, email, senha)
+
+  .then(() =>{
+    alert("Usuário cadastrado com sucesso!")
+    setEmail('');
+    setSenha('')
+  })
+
+  .catch((error)=>{
+    if(error.code === 'auth/weak-password'){
+    alert("Senha ,muito fraca")
+    } else if(error.code === 'auth/email-already-in-use'){
+      alert("Email já existe!")
+    }
+  })
+}
+
   return (
     <>
     <div>
       <h1>React + FireBase</h1>
 
       <div className="container">
+        <h2>Usuários</h2>
+        <label>Email</label>
+        <input
+        type="email" 
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+        placeholder="Digite um email" />
+        <br />
+
+        <label>Senha</label>
+        <input
+        type="password"
+        value={senha}
+        onChange={(e) => setSenha(e.target.value)}
+        placeholder="Digite sua senha" />
+        <br />
+
+        <button onClick={novoUsuario}>Cadastrar Usuário</button>
+      </div>
+
+      <br />
+      <hr />
+
+      <div className="container">
+        <h2>Posts</h2>
         <label htmlFor="id">ID do Post</label>
         <input 
         type="text"
@@ -159,7 +246,9 @@ const [idPost, setIdpost] = useState('');
               <li key={post.id}>
                 <span>ID: {post.id}</span><br />
                 <span>Título: {post.titulo}</span><br />
-                <span>Autor: {post.autor}</span><br /><br />
+                <span>Autor: {post.autor}</span><br />
+                <button onClick={()=> excluirPost(post.id)} >Excluir</button><br /><br />
+
               </li>
             )            
           })}
